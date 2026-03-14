@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate cold emails | ReplyRocket</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="config.js"></script>
+    <meta name="description" content="Generate 10 cold emails with AI in seconds. No card. Personalized for your business.">
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav-inner">
+            <a href="index-en.html" class="logo">Reply<span>Rocket</span></a>
+            <div class="nav-links">
+                <a href="pricing-en.html">Plans</a>
+                <a href="#feedbackSection">Feedback</a>
+                <a href="index.html" class="nav-lang">ES</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="app-layout">
+        <div class="container generator">
+            <div class="app-header">
+                <div class="app-header-inner container">
+                    <h1>Generate your cold emails</h1>
+                    <a href="index-en.html" class="btn-nav">← Back</a>
+                </div>
+            </div>
+
+            <div class="usage-bar" id="usageBar">
+                <span id="usageText">Free uses: 10/10 remaining</span>
+                <div class="usage-fill">
+                    <div class="usage-fill-inner" id="usageFill" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <form class="gen-form" id="genForm">
+                <div class="form-group">
+                    <label>What do you sell or offer? *</label>
+                    <input type="text" id="producto" placeholder="e.g. Restaurant management software" required>
+                </div>
+                <div class="form-group">
+                    <label for="cliente">Who are you targeting? (company type, sector, role) *</label>
+                    <input type="text" id="cliente" placeholder="e.g. Restaurants with 20+ employees, managers or owners" required>
+                </div>
+                <div class="form-group">
+                    <label for="problema">Problem you solve (optional)</label>
+                    <input type="text" id="problema" placeholder="e.g. Time lost with manual bookings and inventory errors">
+                </div>
+                <div class="form-group">
+                    <label for="tono">Tone (optional)</label>
+                    <select id="tono" aria-label="Email tone">
+                        <option value="profesional">Professional and direct</option>
+                        <option value="cercano">Friendly and conversational</option>
+                        <option value="breve">Very short (3-4 lines)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-generate" id="btnGenerate">Generate 10 emails →</button>
+            </form>
+
+            <div id="loading" class="results" style="display:none;">
+                <div class="result-card loading-card">
+                    <div class="loading-dots"><span></span><span></span><span></span></div>
+                    <p>Generating your 10 emails with AI...</p>
+                    <p class="loading-sub">Just a few seconds</p>
+                </div>
+            </div>
+
+            <div id="results" class="results" style="display:none;">
+                <h2 style="margin-bottom:24px;">Your 10 emails ready</h2>
+                <div id="resultsList"></div>
+                <div class="feedback-prompt">
+                    <p>Did they work? <strong>Your feedback helps us improve.</strong> With Pro you'd get 500 emails/mo, history and templates. <a href="pricing-en.html">See plans</a></p>
+                </div>
+            </div>
+
+            <section class="feedback-section" id="feedbackSection">
+                <h3>Feedback — How can we improve?</h3>
+                <p>Use ReplyRocket, leave your comment and we'll consider it for future updates.</p>
+                <form id="feedbackForm" method="POST" action="https://formspree.io/f/xkoqvwzn">
+                    <input type="hidden" name="_subject" value="New ReplyRocket feedback">
+                    <input type="hidden" name="_language" value="en">
+                    <input type="email" name="email" placeholder="Your email (optional)" id="feedbackEmail" autocomplete="email" aria-label="Your email (optional)">
+                    <textarea name="message" placeholder="Your comment, suggestion or idea..." required id="feedbackMsg" aria-label="Your comment"></textarea>
+                    <button type="submit" class="btn-generate" id="feedbackBtn">Send comment</button>
+                </form>
+                <p id="feedbackSuccess" style="display:none; color: var(--success); margin-top: 16px;" role="status" aria-live="polite"><span class="check-icon">&#10003;</span> Thanks! Your comment helps us improve.</p>
+                <p class="feedback-note">We read every comment. Thanks for helping make ReplyRocket better.</p>
+            </section>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        const FREE_LIMIT = 10;
+        const STORAGE_KEY = 'replyrocket_usage_en';
+
+        function getUsage() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if (!data) return { count: 0, resetAt: Date.now() + 86400000 };
+            const parsed = JSON.parse(data);
+            if (Date.now() > parsed.resetAt) return { count: 0, resetAt: Date.now() + 86400000 };
+            return parsed;
+        }
+
+        function setUsage(count) {
+            const current = getUsage();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ count: current.count + count, resetAt: current.resetAt }));
+            return { count: current.count + count, resetAt: current.resetAt };
+        }
+
+        function updateUsageUI() {
+            const u = getUsage();
+            const left = Math.max(0, FREE_LIMIT - u.count);
+            document.getElementById('usageText').textContent = `Free uses: ${left}/${FREE_LIMIT} remaining`;
+            document.getElementById('usageFill').style.width = `${(left / FREE_LIMIT) * 100}%`;
+            if (left <= 0) {
+                document.getElementById('btnGenerate').disabled = true;
+                document.getElementById('btnGenerate').textContent = 'Limit reached — See Pro plans';
+            }
+        }
+
+        document.getElementById('genForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const u = getUsage();
+            if (u.count >= FREE_LIMIT) {
+                alert('Free limit reached (10 emails). With Pro you get 500/mo, history and templates. Join the waitlist for Sept 29, 2027.');
+                window.location.href = 'pricing-en.html';
+                return;
+            }
+
+            const producto = document.getElementById('producto').value.trim();
+            const cliente = document.getElementById('cliente').value.trim();
+            const problema = document.getElementById('problema').value.trim();
+            const tono = document.getElementById('tono').value;
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('btnGenerate').disabled = true;
+
+            try {
+                const res = await fetch(window.REPLY_ROCKET_API || '/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ producto, cliente, problema, tono })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Generation error');
+
+                setUsage(1);
+                updateUsageUI();
+
+                const list = document.getElementById('resultsList');
+                list.innerHTML = '';
+                const escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+                data.emails.forEach((email, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'result-card';
+                    div.innerHTML = `<h4>Email ${i + 1}</h4><p>${escapeHtml(email)}</p><button class="copy-btn">Copy</button>`;
+                    const btn = div.querySelector('.copy-btn');
+                    btn.addEventListener('click', function() {
+                        navigator.clipboard.writeText(email);
+                        this.textContent = 'Copied';
+                        setTimeout(() => this.textContent = 'Copy', 2000);
+                    });
+                    list.appendChild(div);
+                });
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('results').style.display = 'block';
+                document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+            } catch (err) {
+                if (confirm('Connection failed. Retry?\n\n' + (err.message || 'Error'))) {
+                    document.getElementById('genForm').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+            } finally {
+                document.getElementById('btnGenerate').disabled = false;
+            }
+        });
+
+        updateUsageUI();
+
+        (function() {
+            const cfg = window.REPLY_ROCKET_CONFIG;
+            const form = document.getElementById('feedbackForm');
+            if (form && cfg && cfg.formspreeFeedbackId) form.action = 'https://formspree.io/f/' + cfg.formspreeFeedbackId;
+        })();
+
+        document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+            const form = e.target;
+            const cfg = window.REPLY_ROCKET_CONFIG;
+            if (!cfg || !cfg.formspreeFeedbackId) { e.preventDefault(); return; }
+            e.preventDefault();
+            const btn = document.getElementById('feedbackBtn');
+            btn.disabled = true;
+            btn.textContent = 'Sending...';
+            try {
+                const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } });
+                if (res.ok) {
+                    document.getElementById('feedbackSuccess').style.display = 'block';
+                    form.reset();
+                } else throw new Error();
+            } catch (err) { alert('Error. Try again.'); }
+            btn.disabled = false;
+            btn.textContent = 'Send comment';
+        });
+    </script>
+</body>
+</html>

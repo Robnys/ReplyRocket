@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generar emails fríos | ReplyRocket</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="config.js"></script>
+    <meta name="description" content="Genera 10 emails fríos con IA en segundos. Sin tarjeta. Personalizados para tu negocio.">
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav-inner">
+            <a href="index.html" class="logo">Reply<span>Rocket</span></a>
+            <div class="nav-links">
+                <a href="pricing.html">Precios</a>
+                <a href="#feedbackSection">Dejar feedback</a>
+                <span id="userArea"></span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="app-layout">
+        <div class="container generator">
+            <div class="app-header">
+                <div class="app-header-inner container">
+                    <h1>Genera tus emails fríos</h1>
+                    <a href="index.html" class="btn-nav">← Volver</a>
+                </div>
+            </div>
+
+            <div class="usage-bar" id="usageBar">
+                <span id="usageText">Usos gratis: 10/10 restantes</span>
+                <div class="usage-fill">
+                    <div class="usage-fill-inner" id="usageFill" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <form class="gen-form" id="genForm">
+                <div class="form-group">
+                    <label for="producto">¿Qué vendes o ofreces? *</label>
+                    <input type="text" id="producto" placeholder="Ej: Software de gestión para restaurantes" required autocomplete="organization">
+                </div>
+                <div class="form-group">
+                    <label for="cliente">¿A quién te diriges? (tipo de empresa, sector, rol) *</label>
+                    <input type="text" id="cliente" placeholder="Ej: Restaurantes con más de 20 empleados, gerentes o dueños" required>
+                </div>
+                <div class="form-group">
+                    <label for="problema">Problema que resuelves (opcional)</label>
+                    <input type="text" id="problema" placeholder="Ej: Pérdida de tiempo con reservas manuales y errores de inventario">
+                </div>
+                <div class="form-group">
+                    <label for="tono">Tono preferido (opcional)</label>
+                    <select id="tono" aria-label="Tono del email">
+                        <option value="profesional">Profesional y directo</option>
+                        <option value="cercano">Cercano y conversacional</option>
+                        <option value="breve">Ultra breve (3-4 líneas)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-generate" id="btnGenerate">
+                    Generar 10 emails →
+                </button>
+            </form>
+
+            <div id="loading" class="results" style="display:none;">
+                <div class="result-card loading-card">
+                    <div class="loading-dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <p>Generando tus 10 emails con IA...</p>
+                    <p class="loading-sub">Solo unos segundos</p>
+                </div>
+            </div>
+
+            <div id="results" class="results" style="display:none;">
+                <h2 style="margin-bottom:24px;">Tus 10 emails listos</h2>
+                <div id="resultsList"></div>
+                <div class="feedback-prompt">
+                    <p>¿Te han servido? <strong>Tu opinión nos ayuda a mejorar.</strong> Con Pro tendrías 500 emails/mes, historial y plantillas. <a href="pricing.html">Ver planes</a></p>
+                </div>
+            </div>
+
+            <section class="feedback-section" id="feedbackSection">
+                <h3>Comentarios — ¿Cómo podemos mejorar?</h3>
+                <p>Usa ReplyRocket, déjanos tu comentario y lo tendremos en cuenta para las próximas actualizaciones.</p>
+                <form id="feedbackForm" method="POST" action="https://formspree.io/f/xkoqvwzn">
+                    <input type="hidden" name="_subject" value="Nuevo feedback ReplyRocket">
+                    <input type="email" name="email" placeholder="Tu email (opcional)" id="feedbackEmail" autocomplete="email" aria-label="Tu email (opcional)">
+                    <textarea name="message" placeholder="Tu comentario, sugerencia o idea..." required id="feedbackMsg" aria-label="Tu comentario"></textarea>
+                    <button type="submit" class="btn-generate" id="feedbackBtn">Enviar comentario</button>
+                </form>
+                <p id="feedbackSuccess" style="display:none; color: var(--success); margin-top: 16px;" role="status" aria-live="polite"><span class="check-icon">&#10003;</span> ¡Gracias! Tu comentario nos ayuda a mejorar.</p>
+                <p class="feedback-note">Cada comentario lo leemos. Gracias por ayudarnos a hacer ReplyRocket mejor.</p>
+            </section>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        const FREE_LIMIT = 10;
+        const STORAGE_KEY = 'replyrocket_usage';
+
+        function getUsage() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if (!data) return { count: 0, resetAt: Date.now() + 86400000 };
+            const parsed = JSON.parse(data);
+            if (Date.now() > parsed.resetAt) {
+                return { count: 0, resetAt: Date.now() + 86400000 };
+            }
+            return parsed;
+        }
+
+        function setUsage(count) {
+            const current = getUsage();
+            const next = { count: current.count + count, resetAt: current.resetAt };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+            return next;
+        }
+
+        function updateUsageUI() {
+            const u = getUsage();
+            const left = Math.max(0, FREE_LIMIT - u.count);
+            document.getElementById('usageText').textContent = `Usos gratis: ${left}/${FREE_LIMIT} restantes`;
+            document.getElementById('usageFill').style.width = `${(left / FREE_LIMIT) * 100}%`;
+            if (left <= 0) {
+                document.getElementById('btnGenerate').disabled = true;
+                document.getElementById('btnGenerate').textContent = 'Límite alcanzado — Ver planes Pro';
+            }
+        }
+
+        document.getElementById('genForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const u = getUsage();
+            if (u.count >= FREE_LIMIT) {
+                alert('Has alcanzado el límite gratis (10 emails). Con Pro tienes 500/mes, historial y plantillas. Únete a la lista y te avisamos el 29 Sept 2027.');
+                window.location.href = 'pricing.html';
+                return;
+            }
+
+            const producto = document.getElementById('producto').value.trim();
+            const cliente = document.getElementById('cliente').value.trim();
+            const problema = document.getElementById('problema').value.trim();
+            const tono = document.getElementById('tono').value;
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('btnGenerate').disabled = true;
+
+            try {
+                const apiUrl = window.REPLY_ROCKET_API || '/api/generate';
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ producto, cliente, problema, tono })
+                });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error || 'Error al generar');
+
+                setUsage(1);
+                updateUsageUI();
+
+                const list = document.getElementById('resultsList');
+                list.innerHTML = '';
+                const escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+                data.emails.forEach((email, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'result-card';
+                    div.innerHTML = `
+                        <h4>Email ${i + 1}</h4>
+                        <p>${escapeHtml(email)}</p>
+                        <button class="copy-btn">Copiar</button>
+                    `;
+                    const btn = div.querySelector('.copy-btn');
+                    const rawEmail = email;
+                    btn.addEventListener('click', function() {
+                        navigator.clipboard.writeText(rawEmail);
+                        this.textContent = 'Copiado';
+                        setTimeout(() => this.textContent = 'Copiar', 2000);
+                    });
+                    list.appendChild(div);
+                });
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('results').style.display = 'block';
+                document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+            } catch (err) {
+                const msg = err.message || 'Error de conexión';
+                if (confirm('No se pudo conectar. ¿Reintentar?\n\n' + msg)) {
+                    document.getElementById('genForm').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+            } finally {
+                document.getElementById('btnGenerate').disabled = false;
+            }
+        });
+
+        updateUsageUI();
+
+        (function() {
+            const cfg = window.REPLY_ROCKET_CONFIG;
+            const form = document.getElementById('feedbackForm');
+            if (form && cfg && cfg.formspreeFeedbackId && cfg.formspreeFeedbackId !== 'YOUR_FORM_ID') {
+                form.action = 'https://formspree.io/f/' + cfg.formspreeFeedbackId;
+            }
+        })();
+
+        document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+            const form = e.target;
+            const cfg = window.REPLY_ROCKET_CONFIG;
+            if (!cfg || !cfg.formspreeFeedbackId || cfg.formspreeFeedbackId === 'YOUR_FORM_ID') {
+                e.preventDefault();
+                alert('Configura config.js: crea un formulario en formspree.io y sustituye YOUR_FORM_ID');
+                return;
+            }
+            e.preventDefault();
+            const btn = document.getElementById('feedbackBtn');
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (res.ok) {
+                    document.getElementById('feedbackSuccess').style.display = 'block';
+                    form.reset();
+                } else throw new Error('Error al enviar');
+            } catch (err) {
+                alert('Error al enviar. Intenta de nuevo.');
+            }
+            btn.disabled = false;
+            btn.textContent = 'Enviar comentario';
+        });
+    </script>
+</body>
+</html>
